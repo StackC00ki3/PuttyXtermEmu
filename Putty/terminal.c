@@ -1859,6 +1859,9 @@ Terminal *term_init(struct unicode_data *ucsdata,
     term->basic_erase_char.chr = CSET_ASCII | ' ';
     term->basic_erase_char.attr = ATTR_DEFAULT;
     term->basic_erase_char.cc_next = 0;
+    term->basic_erase_char.nhw_window = 0;
+    term->basic_erase_char.glyph_id = -1;
+    term->basic_erase_char.glyph_flags = 0;
     term->erase_char = term->basic_erase_char;
 
     return term;
@@ -3249,6 +3252,9 @@ static void term_out(Terminal *term)
 			clear_cc(cline, term->curs.x);
 			cline->chars[term->curs.x].chr = c;
 			cline->chars[term->curs.x].attr = term->curr_attr;
+			cline->chars[term->curs.x].nhw_window = term->nhw_current_window;
+			cline->chars[term->curs.x].glyph_id = term->nhw_in_glyph ? term->nhw_glyph_id : -1;
+			cline->chars[term->curs.x].glyph_flags = term->nhw_in_glyph ? term->nhw_glyph_flags : 0;
 
 			term->curs.x++;
 
@@ -3256,6 +3262,9 @@ static void term_out(Terminal *term)
 			clear_cc(cline, term->curs.x);
 			cline->chars[term->curs.x].chr = UCSWIDE;
 			cline->chars[term->curs.x].attr = term->curr_attr;
+			cline->chars[term->curs.x].nhw_window = term->nhw_current_window;
+			cline->chars[term->curs.x].glyph_id = term->nhw_in_glyph ? term->nhw_glyph_id : -1;
+			cline->chars[term->curs.x].glyph_flags = term->nhw_in_glyph ? term->nhw_glyph_flags : 0;
 
 			break;
 		      case 1:
@@ -3266,6 +3275,9 @@ static void term_out(Terminal *term)
 			clear_cc(cline, term->curs.x);
 			cline->chars[term->curs.x].chr = c;
 			cline->chars[term->curs.x].attr = term->curr_attr;
+			cline->chars[term->curs.x].nhw_window = term->nhw_current_window;
+			cline->chars[term->curs.x].glyph_id = term->nhw_in_glyph ? term->nhw_glyph_id : -1;
+			cline->chars[term->curs.x].glyph_flags = term->nhw_in_glyph ? term->nhw_glyph_flags : 0;
 
 			break;
 		      case 0:
@@ -4175,6 +4187,33 @@ static void term_out(Terminal *term)
 			break;
 		      case 'Z':		/* CBT */
 
+			break;
+		      case 'z':		/* NetHack tiledata escape codes */
+			/*
+			 * ESC [ 1 ; 0 ; n ; m z  - Start glyph n with flags m
+			 * ESC [ 1 ; 1 z          - End glyph
+			 * ESC [ 1 ; 2 ; n z      - Select NetHack window n
+			 */
+			if (term->esc_nargs >= 2 && term->esc_args[0] == 1) {
+			    switch (term->esc_args[1]) {
+			      case 0: /* Start glyph */
+				if (term->esc_nargs >= 4) {
+				    term->nhw_in_glyph    = TRUE;
+				    term->nhw_glyph_id    = (int)term->esc_args[2];
+				    term->nhw_glyph_flags = term->esc_args[3];
+				}
+				break;
+			      case 1: /* End glyph */
+				term->nhw_in_glyph    = FALSE;
+				term->nhw_glyph_id    = -1;
+				term->nhw_glyph_flags = 0;
+				break;
+			      case 2: /* Select window */
+				if (term->esc_nargs >= 3)
+				    term->nhw_current_window = (int)term->esc_args[2];
+				break;
+			    }
+			}
 			break;
 		      case ANSI('c', '='):      /* Hide or Show Cursor */
 			compatibility(SCOANSI);

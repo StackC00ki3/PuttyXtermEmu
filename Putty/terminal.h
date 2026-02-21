@@ -54,6 +54,17 @@ struct termchar {
      * Zero means end of list.
      */
     int32_t cc_next;
+
+    /*
+     * NetHack windowing and tile/glyph extensions.
+     * nhw_window: the active NetHack window when this char was written
+     *   (0 = none, see NHW_* defines)
+     * glyph_id:   tile/glyph number (-1 = not inside a glyph span)
+     * glyph_flags: MG_* flags from mapglyph()
+     */
+    int32_t  nhw_window;
+    int32_t  glyph_id;
+    uint32_t glyph_flags;
 };
 
 struct termline {
@@ -313,8 +324,44 @@ struct terminal_tag {
     int scroll_on_disp;
     int scroll_on_key;
     int xterm_256_colour;
+
+    /*
+     * NetHack windowing and tile/glyph state.
+     * Tracks the active NHW window and current glyph span so that
+     * these can be stamped onto each termchar as it is written.
+     *
+     * nhw_current_window: the window selected via ESC [ 1 ; 2 ; n z
+     * nhw_in_glyph:       TRUE while between a Start-glyph and End-glyph
+     * nhw_glyph_id:       tile number from ESC [ 1 ; 0 ; n ; m z
+     * nhw_glyph_flags:    MG_* flags from the same sequence
+     */
+    int          nhw_current_window;
+    int          nhw_in_glyph;
+    int          nhw_glyph_id;
+    unsigned int nhw_glyph_flags;
 };
 
 #define in_utf(term) ((term)->utf || (term)->ucsdata->line_codepage==CP_UTF8)
+
+/* NetHack window IDs (NHW_*) */
+#define NHW_MESSAGE   1
+#define NHW_STATUS    2
+#define NHW_MAP       3
+#define NHW_MENU      4
+#define NHW_TEXT      5
+#define NHW_PERMINVENT 6
+
+/* NetHack glyph/mapglyph flags (MG_*) */
+#define MG_FLAG_NORMAL     0x00
+#define MG_FLAG_NOOVERRIDE 0x01
+
+#define MG_CORPSE  0x01
+#define MG_INVIS   0x02
+#define MG_DETECT  0x04
+#define MG_PET     0x08
+#define MG_RIDDEN  0x10
+#define MG_STATUE  0x20
+#define MG_OBJPILE 0x40
+#define MG_BW_LAVA 0x80
 
 #endif
